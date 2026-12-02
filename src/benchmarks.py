@@ -538,7 +538,7 @@ def route_qiskit_sabre(
     cmap = CouplingMap(topology.to_coupling_map())
     pm = PassManager(
         [
-            SabreLayout(cmap, seed=seed),
+            SabreLayout(cmap, seed=seed, skip_routing=True),
             FullAncillaAllocation(cmap),
             EnlargeWithAncilla(),
             ApplyLayout(),
