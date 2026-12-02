@@ -38,7 +38,7 @@
 | 18 | 10:20 | 結果 | 回到 QFT-10：SABRE 只插 35 個 SWAP | A4 再現 |
 | 19 | 10:55 | 結果 | 手刻 SABRE 比 BasicSwap 平均少插入 66.5% 的 SWAP | 27q SWAP 圖 |
 | 20 | 11:35 | 結果 | decay 讓 SWAP 平行執行，平均深度從 522.5 降到 289.8 | 27q depth 圖 |
-| 21 | 12:05 | 結果 | （待 PR 1 重跑後填）Noise-Aware 保真度與 127q 結果 | fidelity 圖、127q 圖 |
+| 21 | 12:05 | 結果 | 修正後的 Noise-Aware：27q 平均略輸，127q 與 SABRE 打平 | 27q、127q fidelity 圖 |
 | 22 | 13:05 | 收尾 | 回到開場那句話 | 三行字 |
 | 23 | 13:50 | 收尾 | 下一代硬體直接讓 qubit 移動，SWAP 可能不再需要 | A9 |
 
@@ -187,7 +187,7 @@ F = \prod_{(u,v) \in P} (1 - \epsilon_{uv}) \;\Longrightarrow\; -\ln F = \sum_{(
 
 ## 結果（10:20 – 13:05）
 
-數字都從 `results/benchmark_27q.csv` 和 `results/benchmark_127q.csv` 重新算過。27q 是 5 種 benchmark × 5 種規模共 25 組的平均。所有 Noise-Aware 的結論都等 PR 1 合併、重跑之後再填。
+數字都從 `results/benchmark_27q.csv` 和 `results/benchmark_127q.csv` 重新算過，這兩個檔案是 PR #1 修正 Noise-Aware 之後在 Colab 重跑的版本。27q 是 5 種 benchmark × 5 種規模共 25 組的平均，127q 也是 25 組（20、40、65、95、127 qubits）。
 
 ### 18｜回到 QFT-10：SABRE 只插 35 個 SWAP（35 秒）
 
@@ -198,19 +198,30 @@ F = \prod_{(u,v) \in P} (1 - \epsilon_{uv}) \;\Longrightarrow\; -\ln F = \sum_{(
 ### 19｜手刻 SABRE 比 BasicSwap 平均少插入 66.5% 的 SWAP（40 秒）
 
 - 畫面：`exp_swaps_comparison.png`，金色括號標出 n = 27 的 640 → 187。
-- 講稿：紅線是 Qiskit BasicSwap，平均 250.6 個 SWAP；藍線是我們手刻的 SABRE(decay)，平均 83.8 個。QFT-27 上從 1839 降到 373，省了 79.7%。白色虛線是 Qiskit 官方 Rust 版 SabreSwap，87.4 個，我們略少一點。
+- 講稿：紅線是 Qiskit BasicSwap，平均 250.6 個 SWAP；藍線是我們手刻的 SABRE(decay)，平均 83.8 個。QFT-27 上從 1839 降到 373，省了 79.7%。白色虛線是 Qiskit 官方 Rust 版 SabreSwap，87.4 個，我們略少一點。綠線是 Noise-Aware，平均 94.3 個。
 
 ### 20｜decay 讓 SWAP 平行執行，平均深度從 522.5 降到 289.8（30 秒）
 
 - 畫面：`exp_depth_comparison.png`，只標出藍線和紅線。
 - 講稿：這就是第 11 頁紫色項的效果。SWAP 少了，又更容易同時做，深度跟著降。Qiskit SabreSwap 是 314.0。
 
-### 21｜（待 PR 1 重跑後填）Noise-Aware 保真度與 127q 結果（60 秒，兩步揭露）
+### 21｜修正後的 Noise-Aware：27q 平均略輸，127q 與 SABRE 打平（60 秒，兩步揭露）
 
-- 第一步畫面：`exp_fidelity_comparison.png`，用 PR 1 之後重跑的版本。標題等數字出來後寫成一句結論，例如「在 X 電路上，Noise-Aware 的保真度是原生 SABRE 的 N 倍」。如果改良版沒有贏，就照實寫成「在 27q 上兩者差距不大」，並以第 17 頁的手算例子說明原理。不要沿用舊版 Slide 13 的 4.80×、4.48×、3.35×。
-- 第二步畫面：`exp_depth_comparison_127q.png`。目前可用的數字：127 個 qubit 的電路上，我們的 SABRE 平均 6.68 秒編譯完，深度 2793.4，略低於 Qiskit SabreSwap 的 2869.6。
-- 127q 的 Noise-Aware 數字目前是平均 9997.8 個 SWAP（原生 SABRE 834.5 個），等 PR 1 重跑後再決定要寫成成果還是限制。
-- 講者備忘：Qiskit 的 Rust 版在 127q 只要 0.18 秒，SWAP 數 1696.2 也比我們的 1866.0 少。被問到時照實說，重點放在純 Python 實作也能在可接受的時間內擴展到 127q。
+- 第一步畫面：`exp_fidelity_comparison.png`（27q），下方一行：平均 ln F −7.22 vs SABRE −6.81，25 組贏 10 組。
+- 第二步畫面：右邊加上 `exp_fidelity_comparison_127q.png`，下方一行：平均 ln F −53.92 vs SABRE −54.16，25 組贏 13 組。
+
+| 拓撲 | Router | 平均 SWAP | 平均深度 | 平均 ln F | 贏 SABRE 的組數 |
+| --- | --- | --- | --- | --- | --- |
+| 27q | SABRE(decay) | 83.8 | 289.8 | −6.81 | — |
+| 27q | Noise-Aware SABRE | 94.3 | 311.8 | −7.22 | 10 / 25 |
+| 27q | Qiskit-SabreSwap | 87.4 | 314.0 | −6.80 | — |
+| 127q | SABRE(decay) | 834.5 | 1493.3 | −54.16 | — |
+| 127q | Noise-Aware SABRE | 894.4 | 1650.9 | −53.92 | 13 / 25 |
+| 127q | Qiskit-SabreSwap | 818.2 | 1571.9 | −53.10 | — |
+
+- 講稿：修正 bug 之後，Noise-Aware 沒有全面勝出。27q 平均保真度大約是 SABRE 的 0.66 倍，小電路和 GHZ、QAOA 常常贏，但大的 QFT、Grover 會多插 SWAP（QFT-27：473 vs 373）反而變差。127q 上修正前平均要 9997.8 個 SWAP，修正後降到 894.4 個；平均 ln F 基本上和 SABRE 打平，最大的 QFT-127 從 −160.7 進步到 −115.7，但 Grover 系列都輸。結論是第 17 頁的原理成立，但為了避開爛邊多插的 SWAP 在大電路上常常得不償失，下一步是讓雜訊權重隨電路規模調整。
+- 講者備忘：127q、127 qubits 那一組，我們的 SABRE 平均 9.56 秒編譯完，深度 2793.4，略低於 Qiskit SabreSwap 的 2869.6；Qiskit 的 Rust 版只要 0.29 秒，SWAP 數 1696.2 也比我們的 1866.0 少。被問到時照實說。
+- 舊版 Slide 13 的 4.80×、4.48×、3.35× 已經作廢，不要再用。
 
 ## 收尾（13:05 – 14:35）
 
@@ -219,8 +230,8 @@ F = \prod_{(u,v) \in P} (1 - \epsilon_{uv}) \;\Longrightarrow\; -\ln F = \sum_{(
 - 畫面：開場那句「用純演算法，大幅減少量子電路需要的 SWAP 次數」放在最上面，下面三行字，各自用對應的顏色：
     - 藍：只看 Front Layer，讓搜尋從指數降到線性
     - 橘紫：看未來、鼓勵平行，SWAP 和深度都下降
-    - 綠：−ln(1 − ε) 把「最準」變成「最短」
-- 講稿：照三行唸，每行一句。最後回到排座位的比喻：不只要少換，還要避開壞掉的走廊。
+    - 綠：−ln(1 − ε) 把「最準」變成「最短」（小字：原理成立，但實驗上還沒全面勝出，下一步是讓雜訊權重隨規模調整）
+- 講稿：照三行唸，每行一句。第三行要誠實交代 Noise-Aware 的結果。最後回到排座位的比喻：不只要少換，還要避開壞掉的走廊。
 
 ### 23｜下一代硬體直接讓 qubit 移動，SWAP 可能不再需要（45 秒，超時就砍）
 
