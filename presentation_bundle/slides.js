@@ -472,7 +472,7 @@
       text(grp, 0, 0, k === "S" ? "q0" : k === "T" ? "q3" : k === "a" ? "P1" : k === "b" ? "P2" : "P3");
       N[k].g = grp;
     });
-    const stretchLbl = text(svg, 964, 70, "w 拉長約 10.7 倍", { "font-size": 24, "text-anchor": "middle", fill: C.red, opacity: 0, class: "lbl" });
+    const stretchLbl = text(svg, 964, 30, "w 拉長約 10.7 倍", { "font-size": 24, "text-anchor": "middle", fill: C.red, opacity: 0, class: "lbl" });
     const sumLbl = text(svg, 696, 500, "A：Σw ≈ 0.058　　B：Σw ≈ 0.015　→ 改走 B", { "font-size": 24, "text-anchor": "middle", fill: C.green, opacity: 0 });
     function pathFor(d, amp) {
       const [x1, y1] = N[d.a], [x2, y2] = N[d.b];
