@@ -372,37 +372,37 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- SLIDE 11: Part 4 — SWAP & Depth Comparison Charts -->
+    <!-- SLIDE 12: Part 4 — SWAP & Depth Comparison Charts (27q Colab Real) -->
     <!-- =================================================================== -->
     <section class="slide">
-      <span class="chapter-tag gold">四、實驗數據（一）：SWAP 數量與電路深度</span>
-      <h2>SABRE 比基準方法狂省 68%～79% 換座位次數！</h2>
+      <span class="chapter-tag gold">四、實驗數據（一）：IBM 27q Heavy-Hex 五組完整對比</span>
+      <h2>手刻 SABRE 狂省 66.5% SWAP，表現媲美甚至略勝 Qiskit 官方版！</h2>
       <div class="grid-2">
         <div class="chart-box reveal-step">
-          <img src="images/exp_swaps_comparison.png" alt="SWAP Count Comparison" />
-          <div class="chart-caption">平均插入 SWAP 數：<span class="accent-red">Basic</span> vs <span class="accent-purple">Stochastic</span> vs <span class="accent-blue">SABRE</span> vs <span class="accent-green">Noise-Aware</span></div>
+          <img src="images/exp_swaps_comparison.png" alt="SWAP Count Comparison (27q)" />
+          <div class="chart-caption">27q 平均 SWAP：<span class="accent-red">Basic 250.6</span> → <span class="accent-purple">Stochastic 173.4</span> → <strong>Qiskit-Sabre 87.4</strong> → <span class="accent-blue">手刻 SABRE 83.8</span>（QFT-27 狂省 79.7%！）</div>
         </div>
         <div class="chart-box reveal-step">
-          <img src="images/exp_depth_comparison.png" alt="Circuit Depth Comparison" />
-          <div class="chart-caption">編譯後電路深度：SABRE 的衰減因子有效促進平行換位，大幅壓低總回合數</div>
+          <img src="images/exp_depth_comparison.png" alt="Circuit Depth Comparison (27q)" />
+          <div class="chart-caption">27q 平均電路深度：<span class="accent-red">Basic 522.5</span> → <strong>Qiskit-Sabre 314.0</strong> → <span class="accent-blue">手刻 SABRE 289.8</span>（衰減因子有效促進平行換位）</div>
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- SLIDE 12: Part 4 — Fidelity Lift & Parameter Ablation -->
+    <!-- SLIDE 13: Part 4 — Fidelity Lift, Ablation & 127q Scalability -->
     <!-- =================================================================== -->
     <section class="slide">
-      <span class="chapter-tag green">四、實驗數據（二）：保真度提升與參數消融</span>
-      <h2>避開高雜訊熱點：QFT-27q 預期保真度提升達 4.48 倍！</h2>
+      <span class="chapter-tag green">四、實驗數據（二）：保真度提升、消融與 127q 擴展性</span>
+      <h2>避開高雜訊熱點保真度飆升 4.8 倍；127q 晶片 6.7 秒完賽！</h2>
       <div class="grid-2">
         <div class="chart-box reveal-step">
           <img src="images/exp_fidelity_comparison.png" alt="Estimated Log-Fidelity Comparison" />
-          <div class="chart-caption">QFT-5q 保真度 <strong>+15.2%</strong>｜GHZ-27q <strong>+16.8%</strong>｜QFT-27q <strong>4.48x</strong>（越高越好）</div>
+          <div class="chart-caption">Noise-Aware 保真度躍升：<strong>Grover-20q 4.80x</strong>｜<strong>QFT-27q 4.48x</strong>｜<strong>Random-20q 3.35x</strong>｜<strong>GHZ-27q +16.8%</strong></div>
         </div>
         <div class="chart-box reveal-step">
           <img src="images/exp_ablation_decay.png" alt="Decay and Lookahead Ablation Study" />
-          <div class="chart-caption">參數消融實驗：驗證論文預設 <code>δ=0.001</code> 與 <code>W=0.5</code> 在深度與 SWAP 間的黃金平衡</div>
+          <div class="chart-caption">參數消融驗證 <code>δ=0.001, W=0.5</code>；127q Eagle 實測手刻 SABRE 深度 <strong>2793</strong>（優於 Qiskit 2870），僅耗時 <strong>6.68s</strong></div>
         </div>
       </div>
     </section>
