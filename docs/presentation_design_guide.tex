@@ -1,0 +1,215 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{framed}
+\usepackage{xeCJK}
+
+% Traditional Chinese font (Windows default; on Linux/Overleaf switch to Noto Sans CJK TC)
+\setCJKmainfont{Microsoft JhengHei}
+\setmainfont{Segoe UI}
+\setmonofont{Consolas}
+
+% Unified 3Blue1Brown (Manim) Color Palette
+\definecolor{cBasic}{HTML}{FC6255}
+\definecolor{cStoch}{HTML}{9A72AC}
+\definecolor{cSabre}{HTML}{1B7A94}
+\definecolor{cSabreBright}{HTML}{58C4DD}
+\definecolor{cNoise}{HTML}{3D8B40}
+\definecolor{cNoiseBright}{HTML}{83C167}
+\definecolor{cGold}{HTML}{C67D1A}
+\definecolor{cGoldBright}{HTML}{F0AC5F}
+\definecolor{cDarkBg}{HTML}{0F141E}
+\definecolor{cLightBox}{HTML}{F4F7FB}
+\definecolor{cRedBg}{HTML}{FFF2F1}
+\definecolor{cGreenBg}{HTML}{F1FAF0}
+\definecolor{cMuted}{HTML}{556070}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=cSabre,
+  urlcolor=cSabre,
+  pdftitle={AQC\_final 專題簡報撰寫與視覺設計要點},
+  pdfauthor={Polalalabear / AQC\_final}
+}
+
+\titleformat{\section}{\Large\bfseries\color{cSabre}}{\thesection.}{0.6em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{cDarkBg}}{\thesubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{cMuted} AQC\_final：SABRE 與雜訊感知量子編譯}
+\rhead{\small\color{cMuted} 簡報撰寫與視覺設計要點}
+\cfoot{\small\color{cMuted} \thepage}
+
+\newenvironment{calloutbox}[1][cLightBox]{%
+  \def\FrameCommand{\fboxsep=9pt\colorbox{#1}}%
+  \MakeFramed{\advance\hsize-\width\FrameRestore}%
+}{\endMakeFramed}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{cDarkBg} AQC\_final 專題簡報撰寫與視覺設計要點}\\[6pt]
+  {\large\color{cMuted} 15 分鐘量子計算初學者導覽：SABRE 復現、雜訊感知改良與 3Blue1Brown 動畫整合}\\[8pt]
+  {\small 專案對應論文：Gushu Li, Yufei Ding, Yuan Xie (ASPLOS '19, \texttt{arXiv:1809.02573})}\\
+  {\small 簡報交付目錄：\texttt{presentation\_bundle/} \quad|\quad 動畫腳本：\texttt{scripts/render\_3b1b\_animations.py}}
+\end{center}
+
+\vspace{4pt}
+
+% ============================================================================
+\section{聽眾定位與核心敘事原則}
+% ============================================================================
+
+本份簡報專為 \textbf{15 分鐘、對象為量子計算初學者} 的專題報告設計，核心目標是讓未修過量子力學的聽眾也能在 15 分鐘內直觀理解「量子編譯器位元映射（Qubit Mapping）」的動機、演算法巧思與量化成效。
+
+\begin{enumerate}[leftmargin=1.8em, itemsep=4pt]
+  \item \textbf{貫穿全場的生活化比喻（教室換座位）}：
+    \begin{itemize}[leftmargin=1.4em]
+      \item \textbf{學生} $=$ 邏輯量子位元（Logical Qubits）
+      \item \textbf{兩個人講悄悄話} $=$ 雙位元閘（CNOT），僅限「相鄰座位」才能直接執行
+      \item \textbf{沿路交換座位} $=$ 插入 SWAP 閘（每 1 個 SWAP 拆解為 3 個 CNOT）
+      \item \textbf{傳話越換越容易錯} $=$ 實體硬體雜訊累積與退相干（$T_1 / T_2$）
+      \item \textbf{正在施工的爛路} $=$ 真實晶片上錯誤率高達 3\%--6\% 的高雜訊連線（Hotspot）
+    \end{itemize}
+  \item \textbf{先看動畫，再給專有名詞與公式}：避免一開始就丟出裸公式或滿版純文字；先播放 3Blue1Brown 風格的色彩同步動畫建立直覺，再於下一頁以色塊拆解公式意義。
+  \item \textbf{主動式互動停格}：所有嵌入的 \texttt{<video>} 皆啟用 \texttt{muted}、\texttt{loop}、\texttt{controls}，並支援鍵盤空白鍵（\texttt{Space}）或點擊畫面暫停，搭配 OpenSlide 分層揭露（Fragment）引導台下思考。
+\end{enumerate}
+
+% ============================================================================
+\section{五段式簡報架構與 15 分鐘時間配置（共 14 頁）}
+% ============================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}clccX@{}}
+\toprule
+\textbf{頁碼} & \textbf{章節與主題} & \textbf{時長} & \textbf{互動 / 媒體} & \textbf{核心傳達重點} \\
+\midrule
+1 & 封面與全場比喻總覽 & 0:45 & 靜態總覽 & 破題「幫量子電腦排座位」，預告三大亮點 \\
+2 & 一、鄰座講悄悄話的教室 & 1:00 & 27q 耦合圖 & IBM 27q Heavy-Hex 稀疏連線與雜訊熱點 \\
+3 & 一、遠距離互動的代價 & 1:15 & SVG 四步點擊 & 紅框警告 $\rightarrow$ SWAP 鏈 $\rightarrow$ 準確率條下滑 \\
+\midrule
+4 & 二、NP-Complete 組合爆炸 & 1:00 & 數據對比 & $27! \approx 10^{28}$；BKA 吃爆 378 GB vs SABRE $O(N)$ \\
+5 & 二、先看動畫再懂公式 & 1:30 & \texttt{01\_sabre...mp4} & 35 秒動畫：藍色現在、橘色未來三步、平滑 SWAP \\
+6 & 二、色塊拆解啟發式公式 & 1:00 & 3 階段揭露 & 拆解 Front ($F$)、Extended ($E$)、Decay ($\delta$) \\
+7 & 二、雙向遍歷最佳化開局 & 0:30 & 3 階段揭露 & Forward $\rightarrow$ Backward $\rightarrow$ Forward 倒推開局 \\
+\midrule
+8 & 三、幾何最短路徑的盲點 & 1:00 & 公式色塊 & 指出高雜訊施工路段，引出 $w=-\ln(1-\epsilon_{uv})$ \\
+9 & 三、雜訊空間扭曲動畫 & 1:30 & \texttt{02\_noise...mp4} & 18 秒動畫：紅邊拉長變形、綠線優雅繞道 \\
+\midrule
+10 & \textbf{觀念防雷卡（Myth-Busting）} & 1:15 & 3 階段紅綠揭露 & 進入數據前一次破解初學者三大常見誤區 \\
+\midrule
+11 & 四、四項實驗指標白話翻譯 & 0:45 & 4 階段揭露 & SWAP 數、2Q 增加率、深度、預期保真度 \\
+12 & 四、27q SWAP 與深度對比 & 1:00 & 2 階段揭露 & 五組完整對比：手刻 SABRE 狂省 66.5\% SWAP \\
+13 & 四、保真度、消融與 127q & 1:15 & 2 階段揭露 & Grover/QFT 4.5--4.8x 提升；127q 6.68 秒完賽 \\
+\midrule
+14 & 五、總結與 2026 前沿彩蛋 & 1:45 & \texttt{03\_super...mp4} & 資工搜尋 $\times$ 應數圖論；中性原子光學鑷子收尾 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ============================================================================
+\section{3Blue1Brown (Manim) 統一視覺與圖表規範}
+% ============================================================================
+
+為確保 Google Colab 產出的實驗折線圖與 OpenSlide 深色簡報風格完全一致，全專案（包含 \texttt{notebooks/colab\_runner.ipynb} 與 \texttt{scripts/generate\_presentation\_assets.py}）皆鎖定同一套視覺規格：
+
+\subsection{統一色票與語意對應}
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{語意角色} & \textbf{Hex 色碼} & \textbf{色彩名稱} & \textbf{使用位置} \\
+\midrule
+BasicSwap / 誤區 / 雜訊熱點 & \texttt{\#FC6255} & 亮紅 & 基準曲線、紅框警告、施工邊、誤解卡 \\
+StochasticSwap / 衰減因子 & \texttt{\#9A72AC} & 紫羅蘭 & 隨機基準曲線、$\max(\text{decay})$ 區塊 \\
+原生 SABRE / Front Layer & \texttt{\#58C4DD} & 3b1b 藍 & 原生 SABRE 曲線、現在任務距離公式 \\
+Noise-Aware SABRE / 真實原理 & \texttt{\#83C167} & 3b1b 綠 & 雜訊感知曲線、安全繞道、解答卡 \\
+關鍵標註與箭頭 / Look-Ahead & \texttt{\#F0AC5F} & 金橘 & 折線圖關鍵箭頭、未來三步 Extended Set \\
+文字與虛線格線 & \texttt{\#ECECEC} / \texttt{\#444444} & 柔白 / 暗灰 & 座標文字與 \texttt{alpha=0.4} 虛線格線 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{投影圖表與透明匯出規格}
+\begin{itemize}[leftmargin=1.8em, itemsep=3pt]
+  \item \textbf{畫布與解析度}：\texttt{figsize=(10, 5.5)}、\texttt{savefig.dpi=300}，確保大螢幕投影清晰無鋸齒。
+  \item \textbf{極簡軸線與字級}：隱藏上方與右側邊框（\texttt{axes.spines.top/right = False}）；標題 \texttt{18pt} 粗體、座標軸標籤 \texttt{14pt}、刻度與圖例 \texttt{12pt}。
+  \item \textbf{無縫覆蓋工作流}：所有 \texttt{plt.savefig()} 強制加上 \texttt{bbox\_inches="tight", transparent=True}，且 Colab 匯出檔名（\texttt{exp\_swaps\_comparison.png}、\texttt{exp\_depth\_comparison.png}、\texttt{exp\_fidelity\_comparison.png}）與 \texttt{presentation\_bundle/index.html} 完全一致，下載覆蓋即可即時更新簡報。
+\end{itemize}
+
+\subsection{三支 1080p Manim 動畫設計要點}
+\begin{enumerate}[leftmargin=1.8em, itemsep=3pt]
+  \item \textbf{\texttt{01\_sabre\_formula\_sync.mp4}（約 35 秒）}：下方常駐色塊公式，左上為音符排隊風格之任務佇列，右上為晶片拓撲。計算 Front Layer 時公式左半與晶片藍線同步發亮；計算 Extended Set 時公式右半與橘色虛線同步發亮；最後比較候選 SWAP 並平滑交換節點。
+  \item \textbf{\texttt{02\_noise\_space\_warp.mp4}（約 18 秒）}：先顯示原生 SABRE 的幾何最短綠線；疊加 5.2\% 錯誤率後，將中間紅色邊線\textbf{物理性地向下拉長變形}，讓綠線自然彎曲繞道，直觀展現雜訊距離空間扭曲。
+  \item \textbf{\texttt{03\_superconducting\_vs\_neutral\_atom.mp4}（約 15 秒）}：左右分割畫面，左側呈現超導晶片一格一格執行 3 次旋轉 SWAP（+9 CNOT），右側呈現 2026 中性原子以淡綠色光學鑷子直接飛越空間完成零 SWAP 糾纏。
+\end{enumerate}
+
+% ============================================================================
+\section{核心數學公式之色塊拆解呈現法}
+% ============================================================================
+
+面對初學者時，不直接展示純黑白公式，而是將 SABRE 論文 Eq.\,(2) 拆解為三塊直觀意義：
+\[
+H = \underbrace{\max\bigl(\text{decay}(\text{SWAP}.q_1),\,\text{decay}(\text{SWAP}.q_2)\bigr)}_{\color{cStoch}\text{紫色：防打轉與平行換位 }(\delta = 0.001)}
+\times \left\{
+\underbrace{\frac{1}{|F|} \sum_{g \in F} D[\pi(g.q_1)][\pi(g.q_2)]}_{\color{cSabre}\text{藍色：現在任務平均距離}}
+\;+\;
+\underbrace{W \cdot \frac{1}{|E|} \sum_{g \in E} D[\pi(g.q_1)][\pi(g.q_2)]}_{\color{cGold}\text{橘色：未來三步距離 }(W=0.5,\,|E|=20)}
+\right\}
+\]
+在 Noise-Aware SABRE 改良組中，將 Floyd-Warshall 的邊權重替換為負對數保真度：
+\[
+w_{\text{noise}}(u, v) = -\ln(1 - \epsilon_{uv}), \qquad
+\mathcal{F}_{\text{est}} = \prod_{g \in \mathcal{C}_{\text{routed}}} (1 - \epsilon_g)
+\]
+使高錯誤率邊線在圖論距離矩陣 $D_{\text{noise}}$ 中自動被「拉長」，引導搜尋繞過高雜訊熱點。
+
+% ============================================================================
+\section{初學者三大觀念防雷卡（Myth-Busting）設計}
+% ============================================================================
+
+在進入實驗數據（Slide 11）前，獨立安排 Slide 10「觀念防雷卡」，採用\textbf{左紅（\texttt{\#FC6255} 常見誤解）$\rightarrow$ 點擊揭露右綠（\texttt{\#83C167} 真實原理）}的互動對比設計，預防聽眾產生以下三類常見誤會：
+
+\begin{calloutbox}[cRedBg]
+\textbf{\color{cBasic}誤區一：演算法能讓「單次交換」變快？}\\[2pt]
+\textbf{\color{cNoise}真實原理：不是讓交換變快，而是減少交換總次數。}
+單一 SWAP 閘的執行速度由量子晶片硬體物理決定，軟體無法改變；SABRE 靠聰明路線規劃大幅減少不必要的換位次數，進而縮短總電路深度，讓運算在退相干前完成。\\
+{\small\color{cMuted} 口頭過場金句：「這裡大家常會有一個誤會，以為我們是讓交換變快，其實剛好相反……」}
+\end{calloutbox}
+
+\begin{calloutbox}[cGreenBg]
+\textbf{\color{cBasic}誤區二：走「最短路徑」就一定最準確？}\\[2pt]
+\textbf{\color{cNoise}真實原理：最短的路可能正在「施工」（高錯誤率連線）。}
+實體晶片上各連線品質不一，原生 SABRE 只看步數可能踩到高雜訊邊；Noise-Aware SABRE 寧願多換一次座位繞遠路，也要避開壞連線，以換取更高的整體預期保真度。
+\end{calloutbox}
+
+\begin{calloutbox}[cLightBox]
+\textbf{\color{cBasic}誤區三：SABRE 算出來的就是「絕對最少」的換法？}\\[2pt]
+\textbf{\color{cNoise}真實原理：這是 NP-Complete 組合爆炸問題，SABRE 求的是「又快又好」的近似最佳解。}
+在 127-qubit 晶片上硬算全域最佳解會耗費數小時甚至數天；SABRE 透過前瞻啟發式搜尋在幾秒鐘內即可逼近最佳解，在編譯時間與電路品質間取得最佳工程平衡。
+\end{calloutbox}
+
+% ============================================================================
+\section{實驗數據呈現要點與研究誠實討論}
+% ============================================================================
+
+簡報第四章（Slide 11--13）直接引用 Google Colab 跑完之真實數據（\texttt{results/benchmark\_27q.csv} 與 \texttt{results/benchmark\_127q.csv}，全數通過硬體連線合規驗證）：
+
+\begin{itemize}[leftmargin=1.8em, itemsep=4pt]
+  \item \textbf{IBM 27-qubit Falcon Heavy-Hex（5--27 qubits，5 大基準電路平均）}：純 Python 手刻 \texttt{SABRE(decay)} 平均僅需 \textbf{83.84 SWAPs}、深度 \textbf{289.8}，較 Qiskit \texttt{BasicSwap}（250.64 SWAPs）狂省 \textbf{66.5\%}（QFT-27 達 \textbf{79.7\%}），且略優於 Qiskit 官方 Rust 版 \texttt{Qiskit-SabreSwap}（87.44 SWAPs、深度 314.0）。
+  \item \textbf{Noise-Aware SABRE 保真度優勢}：於雜訊敏感之密集糾纏電路展現顯著提升——\textbf{Grover-20q 達 4.80$\times$}、\textbf{QFT-27q 達 4.48$\times$}、\textbf{Random-20q 達 3.35$\times$}、\textbf{GHZ-27q 提升 +16.8\%}。
+  \item \textbf{IBM 127-qubit Eagle 擴展性與誠實討論}：滿載 127-qubit 電路下，純 Python \texttt{SABRE(decay)} 僅需 \textbf{6.68 秒}即可完成編譯，平均深度 \textbf{2793.4} 略優於 \texttt{Qiskit-SabreSwap}（2869.6）；同時口頭講稿誠實指出，在 127q 超稀疏大圖上固定雜訊權重容易造成過度繞道，未來可朝「隨拓撲直徑自適應調整雜訊權重」持續精進。
+\end{itemize}
+
+\end{document}
