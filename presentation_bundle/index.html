@@ -3,448 +3,296 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>幫量子電腦排座位：SABRE 與雜訊感知量子編譯</title>
+  <title>用純演算法減少 SWAP：SABRE 與 Noise-Aware SABRE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="progress-bar"></div>
+<div id="viewport">
+<div id="stage">
+  <div id="progress"></div>
 
-  <main id="deck">
-    <!-- =================================================================== -->
-    <!-- SLIDE 1: Title -->
-    <!-- =================================================================== -->
-    <section class="slide active">
-      <span class="chapter-tag">AQC_final 專題報告 · 15 分鐘初學者導覽</span>
-      <h1>幫量子電腦「排座位」：<br />SABRE 與雜訊感知量子編譯</h1>
-      <p style="font-size: 1.3rem; max-width: 820px; color: var(--text-muted); margin-bottom: 28px;">
-        復現 ASPLOS '19 經典論文（Gushu Li et al., <em>Tackling the Qubit Mapping Problem for NISQ-Era Quantum Devices</em>），並結合硬體雜訊感知進行改良與量化評測。
-      </p>
-
-      <div class="grid-3" style="max-width: 1060px;">
-        <div class="card blue">
-          <h3 class="accent-blue">🏫 全場生活化比喻</h3>
-          <p class="muted">量子位元＝教室裡的學生；雙位元閘＝相鄰座位講悄悄話；SWAP＝沿路換座位。</p>
-        </div>
-        <div class="card orange">
-          <h3 class="accent-orange">🧭 SABRE 智慧導航</h3>
-          <p class="muted">看現在（藍色）＋看未來三步（橘色）＋防打轉衰減＋雙向倒推最佳座位。</p>
-        </div>
-        <div class="card green">
-          <h3 class="accent-green">🚧 Noise-Aware 改良</h3>
-          <p class="muted">不只找「步數最短」，更主動避開高錯誤率「施工路段」，大幅提升計算準確率。</p>
-        </div>
-      </div>
-
-      <div class="pill-row">
-        <span class="pill">鍵盤 ← / → 切換步驟與投影片</span>
-        <span class="pill">空白鍵 Space 暫停 / 播放 3b1b 動畫</span>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 2: Part 1 — Classroom Analogy & Heavy-Hex Topology -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag">一、為什麼量子電腦需要「排座位」？</span>
-      <h2>想像一間「只能跟鄰座講悄悄話」的教室</h2>
-      <div class="grid-2-wide">
-        <div class="card">
-          <ul class="clean-list">
-            <li><strong class="accent-blue">學生 ＝ 量子位元（Qubit）</strong><br /><span class="muted">程式設計時，我們假設任何兩位學生隨時都能互動。</span></li>
-            <li><strong class="accent-orange">講悄悄話 ＝ 雙位元閘（CNOT）</strong><br /><span class="muted">產生量子糾纏的核心操作，但真實晶片上<strong>只有拉了實體連線的鄰居</strong>才能互動！</span></li>
-            <li><strong class="accent-red">真實限制 ＝ 稀疏耦合圖（Heavy-Hex）</strong><br /><span class="muted">為了減少訊號干擾，IBM 27-qubit 晶片上每個位元最多只連 2～3 個鄰居。</span></li>
-          </ul>
-        </div>
-        <div class="chart-box">
-          <img src="images/topology_27q_heavy_hex.png" alt="IBM 27-Qubit Heavy-Hex 耦合圖" />
-          <div class="chart-caption">IBM 27-qubit Falcon Heavy-Hex 耦合圖（綠線＝低雜訊、紅線＝高雜訊熱點）</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 3: Part 1 — Interactive Classroom SWAP Stepper -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag red">一、互動演示：遠距離講悄悄話的代價</span>
-      <h2>如果兩人坐太遠？只能「一路換座位（SWAP）」！</h2>
-
-      <div class="demo-controls">
-        <button class="btn swap-step-btn active" data-step="0">Step 0：紅框警告</button>
-        <button class="btn swap-step-btn" data-step="1">Step 1：SWAP #1</button>
-        <button class="btn swap-step-btn" data-step="2">Step 2：SWAP #2</button>
-        <button class="btn swap-step-btn" data-step="3">Step 3：成功執行</button>
-      </div>
-
-      <div class="grid-2-wide">
-        <div class="card">
-          <h3 id="demo-step-title" class="accent-red">狀態 0</h3>
-          <p id="demo-step-desc" class="muted" style="margin-bottom: 18px;"></p>
-
-          <svg viewBox="0 0 640 210" style="width: 100%; background: #0f141e; border-radius: 12px; border: 1px solid var(--border-subtle);">
-            <!-- Couplers -->
-            <line id="demo-edge-0" x1="100" y1="125" x2="245" y2="125" stroke="#475569" stroke-width="5" />
-            <line id="demo-edge-1" x1="245" y1="125" x2="395" y2="125" stroke="#475569" stroke-width="5" />
-            <line id="demo-edge-2" x1="395" y1="125" x2="540" y2="125" stroke="#475569" stroke-width="5" />
-
-            <!-- Blocked Red Arc -->
-            <path id="demo-blocked-arc" d="M 100 95 Q 320 15 540 95" fill="none" stroke="#fc6255" stroke-width="4" stroke-dasharray="8,6" />
-
-            <!-- Alert Text -->
-            <text id="demo-svg-alert" x="320" y="36" text-anchor="middle" fill="#fc6255" font-size="16" font-weight="bold">BLOCKED!</text>
-
-            <!-- 4 Seats -->
-            <g>
-              <circle id="seat-circle-0" cx="100" cy="125" r="30" fill="#1c2538" stroke="#58c4dd" stroke-width="4" />
-              <text id="seat-label-0" x="100" y="131" text-anchor="middle" fill="#ececec" font-size="18" font-weight="bold">q0</text>
-              <text x="100" y="178" text-anchor="middle" fill="#9aa7bd" font-size="13">Seat Q0</text>
-            </g>
-            <g>
-              <circle id="seat-circle-1" cx="245" cy="125" r="30" fill="#1c2538" stroke="#64748b" stroke-width="4" />
-              <text id="seat-label-1" x="245" y="131" text-anchor="middle" fill="#ececec" font-size="18" font-weight="bold">q1</text>
-              <text x="245" y="178" text-anchor="middle" fill="#9aa7bd" font-size="13">Seat Q1</text>
-            </g>
-            <g>
-              <circle id="seat-circle-2" cx="395" cy="125" r="30" fill="#1c2538" stroke="#64748b" stroke-width="4" />
-              <text id="seat-label-2" x="395" y="131" text-anchor="middle" fill="#ececec" font-size="18" font-weight="bold">q2</text>
-              <text x="395" y="178" text-anchor="middle" fill="#9aa7bd" font-size="13">Seat Q2</text>
-            </g>
-            <g>
-              <circle id="seat-circle-3" cx="540" cy="125" r="30" fill="#1c2538" stroke="#58c4dd" stroke-width="4" />
-              <text id="seat-label-3" x="540" y="131" text-anchor="middle" fill="#ececec" font-size="18" font-weight="bold">q3</text>
-              <text x="540" y="178" text-anchor="middle" fill="#9aa7bd" font-size="13">Seat Q3</text>
-            </g>
-          </svg>
-        </div>
-
-        <div class="card gold">
-          <h3 class="accent-gold">換越多座位，傳話越容易出錯！</h3>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0;">
-            <div class="card" style="padding: 14px;">
-              <div class="muted" style="font-size: 0.9rem;">插入 SWAP 數</div>
-              <div id="demo-swap-count" class="kpi-number accent-orange">0 次</div>
-            </div>
-            <div class="card" style="padding: 14px;">
-              <div class="muted" style="font-size: 0.9rem;">累計 CNOT 數</div>
-              <div id="demo-cnot-count" class="kpi-number accent-red">0 個</div>
-            </div>
-          </div>
-
-          <div style="margin-top: 12px;">
-            <div style="display: flex; justify-content: space-between; font-weight: 700;">
-              <span>預期計算準確率（Fidelity）</span>
-              <span id="demo-fid-text" class="accent-green">98%</span>
-            </div>
-            <div class="meter-track">
-              <div id="demo-fid-bar" class="meter-fill" style="width: 98%; background: #83c167;"></div>
-            </div>
-          </div>
-
-          <p class="muted" style="margin-top: 16px; font-size: 0.96rem;">
-            每 1 個 SWAP 需要拆成 <strong>3 個連續 CNOT 閘</strong>，不只拖長執行時間，更讓雜訊呈指數累積！
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 4: Part 2 — Why NP-Complete? -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag">二、SABRE 演算法：會「看三步」的聰明導航</span>
-      <h2>為什麼不能用電腦把所有排法都試過一遍？</h2>
-      <div class="grid-2">
-        <div class="card red">
-          <h3 class="accent-red">💥 組合爆炸（NP-Complete）</h3>
-          <div class="kpi-number accent-red">27! ≈ 10²⁸</div>
-          <p class="muted" style="margin-top: 8px;">
-            27 位學生的座位排法比銀河系恆星還多！過去的最佳演算法（BKA, Zulehner '18）會窮舉各種同時換位組合，在 <strong>16–20 qubit 就吃爆 378 GB 記憶體當機</strong>。
-          </p>
-        </div>
-        <div class="card blue">
-          <h3 class="accent-blue">⚡ SABRE 的核心破局點</h3>
-          <ul class="clean-list">
-            <li><strong>只考慮「現在要講話的人」旁邊的鄰居</strong>：把搜尋空間從 $O(\exp(N))$ 狂降到 <strong>$O(N)$</strong>！</li>
-            <li><strong>指數級加速</strong>：20-qubit QFT 從 BKA 當機 → SABRE 只要 <strong>0.1 秒</strong>。</li>
-            <li><strong>輕鬆擴展到 127-qubit</strong>：完全不需要超級電腦記憶體。</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 5: Part 2 — Animation 1 (SABRE Formula Sync) -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag">二、先看動畫，再懂公式！</span>
-      <h2>SABRE 怎麼邊看「現在」邊看「未來三步」？</h2>
-      <div class="video-frame">
-        <video src="videos/01_sabre_formula_sync.mp4" muted loop controls playsinline></video>
-        <div class="video-hint">
-          <span><strong class="accent-blue">藍色</strong>＝現在要執行的任務（Front Layer）｜<strong class="accent-orange">橘色</strong>＝未來三步（Extended Set）</span>
-          <span>點擊影片或按 Space 可隨時停格互動</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 6: Part 2 — Color-Coded Formula Breakdown -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag">二、色塊拆解 SABRE 啟發式評分公式</span>
-      <h2>把剛才的動畫翻譯成一行「找最小分數」的公式</h2>
-
-      <div class="formula-container">
-        <span>H =</span>
-        <div class="f-block purple">
-          <span>max(decay)</span>
-          <small>防打轉衰減因子 δ=0.001</small>
-        </div>
-        <span>× [</span>
-        <div class="f-block blue">
-          <span>(1 / |F|) Σ D(Front)</span>
-          <small>現在任務的平均距離</small>
-        </div>
-        <span>+</span>
-        <div class="f-block orange">
-          <span>W · (1 / |E|) Σ D(Extended)</span>
-          <small>未來任務距離 (W=0.5, |E|=20)</small>
-        </div>
-        <span>]</span>
-      </div>
-
-      <div class="grid-3">
-        <div class="card blue reveal-step">
-          <h3 class="accent-blue">1. 藍色：顧好當下</h3>
-          <p class="muted">先用 Floyd-Warshall 算好全教室距離表 <code>D[i][j]</code>，挑一個讓現在這批人靠得最近的 SWAP。</p>
-        </div>
-        <div class="card orange reveal-step">
-          <h3 class="accent-orange">2. 橘色：下棋看三步</h3>
-          <p class="muted">同時偷看佇列後面的 <code>|E|=20</code> 個未來任務（權重 <code>W=0.5</code>），避免「為了救現在、害死下一步」。</p>
-        </div>
-        <div class="card purple reveal-step">
-          <h3 class="accent-purple">3. 紫色：防打轉＋平行換位</h3>
-          <p class="muted">剛動過的位元乘上 <code>1+δ</code> 輕微懲罰，鼓勵別人同時換位（降電路深度），每 5 步或執行後歸零。</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 7: Part 2 — Bidirectional Initial Mapping -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag">二、雙向遍歷：一開始就坐對位置！</span>
-      <h2>利用量子電路的「可逆性」，倒推最棒的初始座位表</h2>
-
-      <div class="grid-3" style="margin: 18px 0;">
-        <div class="card blue reveal-step">
-          <h3 class="accent-blue">Step 1 · 正向跑一遍 (Forward)</h3>
-          <p class="muted">先隨機給一張初始座位表 $\pi_0$，順著電路跑完，得到結尾座位表 $\pi_f$。</p>
-        </div>
-        <div class="card orange reveal-step">
-          <h3 class="accent-orange">Step 2 · 倒著跑回來 (Backward)</h3>
-          <p class="muted">把電路順序完全反轉！從 $\pi_f$ 倒推回開頭，得到融合全場資訊的新開局座位表 $\pi_0'$。</p>
-        </div>
-        <div class="card green reveal-step">
-          <h3 class="accent-green">Step 3 · 正式執行 (Final Forward)</h3>
-          <p class="muted">用升級後的 $\pi_0'$ 正式編譯！重複 5 次隨機開局取最佳解，大幅減少開頭的冤枉換位。</p>
-        </div>
-      </div>
-
-      <div class="card gold" style="margin-top: 10px;">
-        <p><strong class="accent-gold">💡 白話比喻：</strong> 就像排晚會表演順序，先順著彩排一次記下最後站位，再從謝幕倒著排回開場——這樣一開場大家就站在最順手的位置！</p>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 8: Part 3 — Blind Spot of Geometric Shortest Path -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag green">三、我們的改良：避開「施工路段」的雜訊感知</span>
-      <h2>距離最短 ≠ 最準！真實晶片的「施工路段」盲點</h2>
-      <div class="grid-2">
-        <div class="card red">
-          <h3 class="accent-red">⚠️ 原生 SABRE 的盲點</h3>
-          <p class="muted">原生 SABRE 把每條連線距離都當成 <code>1</code>。但真實超導晶片上，不同連線的雙位元閘錯誤率差異極大（0.5% vs <strong>5.5% 熱點</strong>）！走過高雜訊連線就像走進「施工路段」，雖然少走一步，卻讓準確率大崩盤。</p>
-        </div>
-        <div class="card green">
-          <h3 class="accent-green">🛡️ 我們的 Noise-Aware SABRE</h3>
-          <p class="muted" style="margin-bottom: 12px;">結合 Murali et al. (2019) 雜訊感知編譯概念，把每條邊的權重改成<strong>負對數保真度</strong>：</p>
-          <div class="formula-container" style="padding: 14px; margin: 0; font-size: 1.15rem;">
-            <div class="f-block green">
-              <span>w(u, v) = −ln(1 − ε<sub>uv</sub>)</span>
-              <small>錯誤率 ε 越高 → 虛擬距離越長！</small>
-            </div>
-          </div>
-          <p class="muted" style="margin-top: 12px; font-size: 0.96rem;">再以 Floyd-Warshall 建立 $D_{\text{noise}}$，並以「最大化預期保真度」挑選最佳雙向試驗。</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 9: Part 3 — Animation 2 (Noise Space Warp) -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag green">三、3b1b 視覺化：把雜訊變成「空間扭曲」</span>
-      <h2>為什麼 Noise-Aware SABRE 會自動優雅繞道？</h2>
-      <div class="video-frame">
-        <video src="videos/02_noise_space_warp.mp4" muted loop controls playsinline></video>
-        <div class="video-hint">
-          <span><strong class="accent-red">深紅邊線</strong>＝5.2% 高雜訊熱點被物理拉長｜<strong class="accent-green">綠色路徑</strong>＝自動繞過紅區走安全高速路</span>
-          <span>按 Space 可暫停講解空間扭曲瞬間</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 10: Myth-Busting — 觀念防雷卡 (Before Experiment Results) -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag red">觀念防雷卡 · 初學者常見三大誤區（Myth-Busting）</span>
-      <h2>進入實驗數據前：先破解三個最常見的誤會！</h2>
-
-      <div class="myth-grid">
-        <!-- Myth 1 -->
-        <div class="myth-row">
-          <div class="myth-card myth-wrong">
-            <span class="myth-badge wrong">❌ 誤區一：常見誤解</span>
-            <p><strong>演算法能讓「單次交換」變快？</strong><br /><span class="muted">以為 SABRE 是幫量子位元換座位的物理速度加速。</span></p>
-          </div>
-          <div class="myth-card myth-truth reveal-step">
-            <span class="myth-badge truth">✅ 真實原理</span>
-            <p><strong class="accent-green">不是讓交換變快，而是減少交換總次數！</strong><br /><span class="muted">單一 SWAP 速度由晶片物理決定，軟體無法改變；SABRE 靠聰明路線規劃大幅減少換位次數，進而壓縮總電路深度，讓運算在退相干前完成。</span></p>
-          </div>
-        </div>
-
-        <!-- Myth 2 -->
-        <div class="myth-row">
-          <div class="myth-card myth-wrong">
-            <span class="myth-badge wrong">❌ 誤區二：常見誤解</span>
-            <p><strong>走「最短路徑」就一定最準確？</strong><br /><span class="muted">以為只要插入最少 SWAP、走幾何距離最短的路，結果就最準。</span></p>
-          </div>
-          <div class="myth-card myth-truth reveal-step">
-            <span class="myth-badge truth">✅ 真實原理</span>
-            <p><strong class="accent-green">最短的路可能正在「施工」（高錯誤率連線）！</strong><br /><span class="muted">實體晶片每條連線品質不一；Noise-Aware SABRE 寧願多換一次位繞遠路，也要避開高雜訊壞連線，換取更高的整體預期保真度。</span></p>
-          </div>
-        </div>
-
-        <!-- Myth 3 -->
-        <div class="myth-row">
-          <div class="myth-card myth-wrong">
-            <span class="myth-badge wrong">❌ 誤區三：常見誤解</span>
-            <p><strong>SABRE 算出來的就是「絕對最少」的換法？</strong><br /><span class="muted">以為演算法能保證找出全宇宙最省步數的完美全域最佳解。</span></p>
-          </div>
-          <div class="myth-card myth-truth reveal-step">
-            <span class="myth-badge truth">✅ 真實原理</span>
-            <p><strong class="accent-green">NP-Complete 組合爆炸，SABRE 求的是「又快又好」的近似最佳解！</strong><br /><span class="muted">在 127-qubit 晶片硬算全域最佳解會耗時數小時甚至數天；SABRE 用前瞻啟發式搜尋在幾秒內逼近最佳解，取得編譯速度與品質的黃金平衡。</span></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 11: Part 4 — Metrics Explained for Beginners -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag gold">四、實驗結果：真的變準、變快了嗎？</span>
-      <h2>看懂實驗圖表前：四個評分指標的白話翻譯</h2>
-      <div class="grid-4">
-        <div class="card blue reveal-step">
-          <h3 class="accent-blue">1. 額外 SWAP 數</h3>
-          <p class="muted">全場總共<strong>多換了幾次座位</strong>。越少越好（每次 SWAP = 3 個 CNOT）。</p>
-        </div>
-        <div class="card orange reveal-step">
-          <h3 class="accent-orange">2. 雙位元閘增加率</h3>
-          <p class="muted">為了換位<strong>多做了幾倍工</strong>。直接決定硬體閘誤差的膨脹幅度。</p>
-        </div>
-        <div class="card purple reveal-step">
-          <h3 class="accent-purple">3. 電路深度 (Depth)</h3>
-          <p class="muted">總共要花<strong>幾個回合</strong>才算完。太深會超過量子位元壽命（$T_1 / T_2$）而遺忘資料。</p>
-        </div>
-        <div class="card green reveal-step">
-          <h3 class="accent-green">4. 預期保真度</h3>
-          <p class="muted">乘上每個閘的成功率 $\prod (1 - \epsilon_g)$，代表<strong>最後算對答案的機率</strong>（越高越好）。</p>
-        </div>
-      </div>
-      <div class="card" style="margin-top: 22px;">
-        <p class="muted"><strong>實驗設定：</strong> IBM 27-qubit Falcon Heavy-Hex（與 127-qubit Eagle Colab 擴展測試），涵蓋 <strong>QFT、GHZ、Grover、QAOA、Random Entangling</strong> 五大標準電路。</p>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 12: Part 4 — SWAP & Depth Comparison Charts (27q Colab Real) -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag gold">四、實驗數據（一）：IBM 27q Heavy-Hex 五組完整對比</span>
-      <h2>手刻 SABRE 狂省 66.5% SWAP，表現媲美甚至略勝 Qiskit 官方版！</h2>
-      <div class="grid-2">
-        <div class="chart-box reveal-step">
-          <img src="images/exp_swaps_comparison.png" alt="SWAP Count Comparison (27q)" />
-          <div class="chart-caption">27q 平均 SWAP：<span class="accent-red">Basic 250.6</span> → <span class="accent-purple">Stochastic 173.4</span> → <strong>Qiskit-Sabre 87.4</strong> → <span class="accent-blue">手刻 SABRE 83.8</span>（QFT-27 狂省 79.7%！）</div>
-        </div>
-        <div class="chart-box reveal-step">
-          <img src="images/exp_depth_comparison.png" alt="Circuit Depth Comparison (27q)" />
-          <div class="chart-caption">27q 平均電路深度：<span class="accent-red">Basic 522.5</span> → <strong>Qiskit-Sabre 314.0</strong> → <span class="accent-blue">手刻 SABRE 289.8</span>（衰減因子有效促進平行換位）</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 13: Part 4 — Fidelity Lift, Ablation & 127q Scalability -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag green">四、實驗數據（二）：保真度提升、消融與 127q 擴展性</span>
-      <h2>避開高雜訊熱點保真度飆升 4.8 倍；127q 晶片 6.7 秒完賽！</h2>
-      <div class="grid-2">
-        <div class="chart-box reveal-step">
-          <img src="images/exp_fidelity_comparison.png" alt="Estimated Log-Fidelity Comparison" />
-          <div class="chart-caption">Noise-Aware 保真度躍升：<strong>Grover-20q 4.80x</strong>｜<strong>QFT-27q 4.48x</strong>｜<strong>Random-20q 3.35x</strong>｜<strong>GHZ-27q +16.8%</strong></div>
-        </div>
-        <div class="chart-box reveal-step">
-          <img src="images/exp_ablation_decay.png" alt="Decay and Lookahead Ablation Study" />
-          <div class="chart-caption">參數消融驗證 <code>δ=0.001, W=0.5</code>；127q Eagle 實測手刻 SABRE 深度 <strong>2793</strong>（優於 Qiskit 2870），僅耗時 <strong>6.68s</strong></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SLIDE 13: Part 5 — Summary & 2026 Neutral-Atom Optical Tweezers -->
-    <!-- =================================================================== -->
-    <section class="slide">
-      <span class="chapter-tag green">五、總結與 2026 前沿彩蛋</span>
-      <h2>資工智慧搜尋 × 應數圖論最佳化 → 展望 2026 光學鑷子</h2>
-      <div class="grid-2-wide">
-        <div class="card">
-          <h3 class="accent-blue">📌 三句話帶走今天的重點</h3>
-          <ul class="clean-list" style="margin-bottom: 18px;">
-            <li><strong>資工（智慧搜尋）</strong>：SABRE 用 $O(N)$ 前瞻與雙向搜尋，把 NP-Complete 排座位難題加速到毫秒級。</li>
-            <li><strong>應數（距離空間最佳化）</strong>：Noise-Aware SABRE 用 $-\ln(1-\epsilon)$ 扭曲圖論距離，繞過高雜訊路段。</li>
-            <li><strong>2026 硬體新範式</strong>：中性原子（Neutral Atom）改用<strong>光學鑷子</strong>直接把原子「抓起來飛過去」，徹底改寫排座位遊戲規則！</li>
-          </ul>
-          <p class="accent-gold" style="font-weight: 700;">感謝聆聽！歡迎提問 Q&amp;A</p>
-        </div>
-        <div class="video-frame">
-          <video src="videos/03_superconducting_vs_neutral_atom.mp4" muted loop controls playsinline></video>
-          <div class="video-hint">
-            <span>左：超導晶片一格格換位｜右：2026 中性原子光學鑷子直接飛越空間</span>
-            <span>Space 暫停/播放</span>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Bottom Navigation Bar -->
-  <footer id="nav-bar">
-    <div class="nav-left">AQC_final · SABRE &amp; Noise-Aware Qubit Mapping</div>
-    <div class="nav-controls">
-      <button id="btn-video-toggle" class="btn" style="display: none;">⏯ 暫停/播放動畫 (Space)</button>
-      <button id="btn-prev" class="btn">← 上一步</button>
-      <span id="slide-counter">1 / 14</span>
-      <button id="btn-next" class="btn">下一步 →</button>
+  <!-- 1 -->
+  <section class="slide cover" data-steps="0">
+    <div class="body">
+      <p class="eyebrow">AQC_FINAL · QUBIT MAPPING</p>
+      <h1>用純演算法，大幅減少<br>量子電路需要的 SWAP 次數</h1>
+      <p class="sub">復現 ASPLOS '19 SABRE（Gushu Li, Yufei Ding, Yuan Xie），並加入雜訊感知改良</p>
+      <p class="names">組員姓名</p>
     </div>
-  </footer>
+    <span class="pageno">01</span>
+    <aside class="notes">我們這份專題只做一件事：用演算法減少 SWAP 的次數，不改任何硬體。量子程式裡有很多種閘，但對這件事來說只有兩個 qubit 一起做的 CNOT 重要，所以可以把程式想成一張「誰要跟誰互動」的清單。接下來依序回答：為什麼要交換、次數怎麼算、多少算多，然後才講怎麼做。</aside>
+  </section>
 
-  <script src="slides.js"></script>
+  <!-- 2 -->
+  <section class="slide" data-steps="2" data-anim="heavyhex">
+    <p class="assert">真實晶片上，只有<span class="c-blue">連線相鄰</span>的 qubit 才能做 CNOT</p>
+    <div class="anim"><svg viewBox="0 0 1392 600" id="svg-heavyhex"></svg></div>
+    <span class="src">IBM 27q Falcon Heavy-Hex · 27 qubits · 28 couplers</span>
+    <span class="pageno">02</span>
+    <aside class="notes">寫程式時我們假設任兩個 qubit 都能互動，就像這張全連接的圖。[→] 但真實晶片上只有拉了實體線路的兩個座位才能直接做 CNOT，剩下 28 條邊。[→] IBM 為了減少干擾，每個座位最多只連 3 個鄰居，例如這個 q12 只能跟 q10、q13、q15 互動。</aside>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide" data-steps="4" data-anim="xorswap">
+    <p class="assert">不相鄰就插 SWAP，一個 SWAP 等於 <span class="c-gold">3 個 CNOT</span></p>
+    <div class="anim"><svg viewBox="0 0 1392 600" id="svg-xorswap"></svg></div>
+    <span class="pageno">03</span>
+    <aside class="notes">兩個 qubit 不相鄰，就只能請它們跟鄰居交換位置，這就是 SWAP。[→] 硬體不能直接做 SWAP，要用 3 個 CNOT 組出來。[→ 逐步] 資工系的同學應該覺得眼熟，這就是不用暫存變數的 XOR swap。防雷：SWAP 本身的速度是硬體決定的，演算法改不了，我們能做的只有讓 SWAP 變少。</aside>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide" data-steps="3" data-anim="swapchain">
+    <p class="assert small">隔 d 格要 d − 1 個 SWAP，也就是多 <span class="c-gold">3(d − 1)</span> 個 CNOT</p>
+    <div class="anim short"><svg viewBox="0 0 1392 360" id="svg-swapchain"></svg></div>
+    <div class="defs">
+      <div><code>額外 CNOT 數 = 3 × SWAP 數</code></div>
+      <div><code>2Q overhead = (routed 2Q − original 2Q) / original 2Q</code></div>
+    </div>
+    <span class="pageno">04</span>
+    <aside class="notes">q0 和 q3 隔 3 格。[→] 換一次，SWAP 1、CNOT 3。[→] 再換一次，SWAP 2、CNOT 6。[→] 終於相鄰，真正的 CNOT 才能執行。所以我們要算的就是整個電路總共插了幾個 SWAP，每個換算成 3 個 CNOT。下面兩個指標之後的圖表都會用到。</aside>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide" data-steps="1">
+    <p class="assert small">QFT-10 原本 90 個 CNOT，BasicSwap 之後變成 <span class="c-red">477</span> 個</p>
+    <div class="body center">
+      <div class="bignum">
+        <div><span class="n">90</span><span class="unit">原本的 CNOT</span></div>
+        <span class="arrow">→</span>
+        <div><span class="n c-red">477</span><span class="unit">BasicSwap 之後</span></div>
+      </div>
+      <p class="sub" data-step="1">插入 129 個 SWAP = 387 個 CNOT，是原本的 5.3 倍</p>
+    </div>
+    <span class="src">results/benchmark_27q.csv · qft · 10 qubits · BasicSwap(Qiskit)</span>
+    <span class="pageno">05</span>
+    <aside class="notes">拿 10 個 qubit 的 QFT 當例子，這是 Shor 演算法裡的核心電路。它原本只要 90 個 CNOT，用 Qiskit 最基本的 BasicSwap 排完之後，[→] 多插了 129 個 SWAP，CNOT 變成 477 個，是原本的 5.3 倍。光是換座位做的工，就比真正的計算多了 4 倍。</aside>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide" data-steps="1" data-anim="bars-intro">
+    <p class="assert">算對的機率從 40.5% 掉到 <span class="c-red">0.8%</span></p>
+    <p class="sub mono">F = Π (1 − ε<sub>g</sub>)，假設每個 CNOT ε = 1%</p>
+    <div class="bars" id="bars-intro"></div>
+    <span class="pageno">06</span>
+    <aside class="notes">每個 CNOT 都有大約 1% 的機率出錯，錯誤會一路相乘。原本的電路有 40.5% 的機率算對，[→] 插完 SWAP 之後只剩 0.8%，幾乎等於亂猜。這就是為什麼要減少 SWAP。第三條先留空，第 18 頁揭曉。備忘：1% 是為了讓初學者有感覺的假設，不是 benchmark 的 estimated fidelity。</aside>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide" data-steps="1">
+    <div class="body tk">
+      <p class="q mono">27!</p>
+      <p class="a mono" data-step="1">≈ 1.09 × 10<sup>28</sup></p>
+      <p class="why" data-step="1">光是初始座位的排法，不能全部試一遍</p>
+    </div>
+    <span class="papertag">Paper §III · NP-Complete</span>
+    <span class="pageno">07</span>
+    <aside class="notes">全部排法試一遍可以嗎？[→] 光是初始座位就有 27! 種排法，還沒算中間每一步要換哪一對。論文比較的 BKA 演算法在 16 到 20 個 qubit 就用掉 378 GB 記憶體。防雷：所以 SABRE 找的是幾秒內算得出來的好解，不保證是全域最少的 SWAP 數。</aside>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide" data-steps="5" data-anim="sabrestep">
+    <p class="assert">SABRE 只考慮碰到 <span class="c-blue">Front Layer</span> 的 SWAP</p>
+    <div class="anim"><svg viewBox="0 0 1392 620" id="svg-sabrestep"></svg></div>
+    <span class="pageno">08</span>
+    <aside class="notes">左邊是 CNOT 的依賴圖，右邊是晶片。[→ 1] 最前面沒有前置依賴的 CNOT 亮藍色，這就是 Front Layer。[→ 2] 只有碰到這些 qubit 的邊才是候選 SWAP，這裡只有 4 條。[→ 3] 每條算一個分數 H，最低的那條勝出。[→ 4] 執行交換。[→ 5] 再換一次，g1 兩端相鄰就執行，g2 也跟著可以執行，g3 補進 Front Layer。分數這裡用 W = 0.5、先不算 decay。接下來三頁就是 H 怎麼算。</aside>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide" data-steps="0">
+    <p class="assert">先看<span class="c-blue">現在這批 CNOT</span> 平均隔多遠</p>
+    <div class="body">
+      <div class="formula">
+        <span>H =</span>
+        <span class="term purple">max(decay)</span><span class="op">×</span><span class="op">[</span>
+        <span class="term blue on">(1/|F|) Σ<sub>g∈F</sub> D[π(g)]</span>
+        <span class="op">+</span>
+        <span class="term gold">W · (1/|E|) Σ<sub>g∈E</sub> D[π(g)]</span><span class="op">]</span>
+      </div>
+      <p class="formula-caption">D = Floyd-Warshall 預先算好的 <em>D[i][j]</em> 距離表</p>
+    </div>
+    <span class="papertag">Paper §IV-D · Eq. (2)</span>
+    <span class="pageno">09</span>
+    <aside class="notes">D 是用 Floyd-Warshall 預先算好的距離表。藍色項就是 Front Layer 裡每個 CNOT 兩端平均還差幾格，越小越好。</aside>
+  </section>
+
+  <!-- 10 -->
+  <section class="slide" data-steps="1" data-anim="tiebreak">
+    <p class="assert">再偷看<span class="c-gold">後面 20 個閘</span>，但只給一半權重</p>
+    <div class="formula" style="margin-top:36px;font-size:28px">
+      <span>H =</span>
+      <span class="term purple">max(decay)</span><span class="op">×</span><span class="op">[</span>
+      <span class="term blue">(1/|F|) Σ<sub>g∈F</sub> D[π(g)]</span>
+      <span class="op">+</span>
+      <span class="term gold on">W · (1/|E|) Σ<sub>g∈E</sub> D[π(g)]</span><span class="op">]</span>
+    </div>
+    <div class="anim"><svg viewBox="0 0 1392 380" id="svg-tiebreak"></svg></div>
+    <span class="papertag">|E| = 20 · W = 0.5</span>
+    <span class="pageno">10</span>
+    <aside class="notes">只顧現在，兩個候選 SWAP 可能平手。[→] 把後面 20 個閘也算進來，權重只給一半，B 也讓後面的 CNOT 變近，所以勝出。只顧現在，可能這一步省了、下一步要多換兩次。</aside>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide" data-steps="1" data-anim="parallel">
+    <p class="assert"><span class="c-purple">剛換過的 qubit</span> 加一點懲罰，讓別人一起換</p>
+    <div class="formula" style="margin-top:36px;font-size:28px">
+      <span>H =</span>
+      <span class="term purple on">max(decay)</span><span class="op">×</span><span class="op">[</span>
+      <span class="term blue">(1/|F|) Σ<sub>g∈F</sub> D[π(g)]</span>
+      <span class="op">+</span>
+      <span class="term gold">W · (1/|E|) Σ<sub>g∈E</sub> D[π(g)]</span><span class="op">]</span>
+    </div>
+    <div class="anim"><svg viewBox="0 0 1392 380" id="svg-parallel"></svg></div>
+    <span class="papertag">decay ← decay + δ · δ = 0.001</span>
+    <span class="pageno">11</span>
+    <aside class="notes">SWAP 數一樣，但能不能同時做會影響電路深度。上排同一個 qubit 連換 3 次，只能排成一串，深度 3。[→] 剛動過的 qubit 分數乘上 1 + δ，演算法傾向選別的 qubit，三個 SWAP 疊在同一格，深度 1。每 5 步或閘被執行後 decay 歸零。</aside>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide" data-steps="3" data-anim="bidir">
+    <p class="assert">電路可以倒著跑，所以能倒推出<span class="c-green">好的開局</span></p>
+    <div class="anim"><svg viewBox="0 0 1392 600" id="svg-bidir"></svg></div>
+    <span class="papertag">Paper §IV-C · Reverse Traversal</span>
+    <span class="pageno">12</span>
+    <aside class="notes">開局的座位排得好，前面就不用一直換。[→ 1] 先用隨機座位表 π₀ 順著跑一次，得到結尾的 π_f。[→ 2] 把電路整條翻轉，從 π_f 倒著跑回來，得到 π₀′。[→ 3] 用 π₀′ 正式跑，SWAP 比第一趟少。我們重複 5 次隨機開局取最好的結果。</aside>
+  </section>
+
+  <!-- 13 -->
+  <section class="slide" data-steps="0">
+    <p class="assert">SABRE 是編譯器裡的 <span class="c-blue">routing</span> 這一步</p>
+    <div class="flow">
+      <div class="box">量子程式<small>Qiskit circuit</small></div><span class="arr">→</span>
+      <div class="box">分解成基本閘<small>CNOT + 1Q</small></div><span class="arr">→</span>
+      <div class="box on">mapping + routing<small>SABRE</small></div><span class="arr">→</span>
+      <div class="box">排程<small>scheduling</small></div><span class="arr">→</span>
+      <div class="box">硬體<small>IBM Heavy-Hex</small></div>
+    </div>
+    <p class="platform">實驗平台：IBM 27q Falcon、IBM 127q Eagle · 純 Python 實作，對照 Qiskit 內建 router</p>
+    <span class="pageno">13</span>
+    <aside class="notes">SABRE 不改你的程式，也不改硬體，它是編譯器中間的一步，負責決定 qubit 坐哪裡、在哪裡插 SWAP。我們的實作是純 Python，在 27q 和 127q 兩種 IBM 拓撲上測試，並和 Qiskit 內建的 router 比較。</aside>
+  </section>
+
+  <!-- 14 -->
+  <section class="slide" data-steps="3">
+    <p class="assert">三個性質讓 SABRE 又快又好</p>
+    <div class="lines">
+      <div class="ln c-blue" data-step="1"><span>locality：只看 Front Layer<small>每一步的候選 SWAP 數是 O(N)，不是指數</small></span></div>
+      <div class="ln c-gold" data-step="2"><span>距離可預算：Floyd-Warshall 只做一次<small>開始前 O(N³)，之後每次算分只要查表</small></span></div>
+      <div class="ln c-purple" data-step="3"><span>reversibility：電路可以倒著跑<small>所以雙向遍歷能改善開局</small></span></div>
+    </div>
+    <span class="papertag">Paper §IV-C · §V-B</span>
+    <span class="pageno">14</span>
+    <aside class="notes">這頁是給想知道「為什麼這樣就夠」的人。[→] 搜尋空間小是因為只看局部；[→] 每一步算分很快是因為距離表已經算好；[→] 開局好是因為電路可逆。三個性質合起來，SABRE 才能在幾秒內處理上百個 qubit。</aside>
+  </section>
+
+  <!-- 15 -->
+  <section class="slide" data-steps="1">
+    <div class="body tk">
+      <p class="q">最短路徑 = 最準？</p>
+      <p class="a" data-step="1">不一定。</p>
+      <p class="why" data-step="1">最短的那條路，可能正好經過 <span class="c-red">5.2%</span> 錯誤率的連線</p>
+    </div>
+    <span class="pageno">15</span>
+    <aside class="notes">先停兩秒讓台下想。[→] 原生 SABRE 把每條邊都當距離 1，但真實晶片上連線品質差很多，有的 0.5%，有的超過 5%。</aside>
+  </section>
+
+  <!-- 16 -->
+  <section class="slide" data-steps="3" data-anim="warp">
+    <p class="assert">把錯誤率換成距離：<span class="c-green mono">w = −ln(1 − ε)</span></p>
+    <p class="sub mono">F = Π(1 − ε) ⟹ −ln F = Σ −ln(1 − ε) = Σ w</p>
+    <div class="anim"><svg viewBox="0 0 1392 520" id="svg-warp"></svg></div>
+    <span class="pageno">16</span>
+    <aside class="notes">保真度是一路乘下去的，取負對數之後就變成一路加下去。所以找「最準的路」和找「最短的路」是同一件事，只是每條邊的長度換成 w。[→ 1] 原生 SABRE 走幾何最短的藍色路線。[→ 2] 換成 w 之後，5.2% 的紅邊被拉長約 10.7 倍。[→ 3] 最短路徑自己改走下面的綠色路線。距離表 D 換成 D_noise，SABRE 其他部分完全不用改。</aside>
+  </section>
+
+  <!-- 17 -->
+  <section class="slide" data-steps="1" data-anim="bars-detour">
+    <p class="assert">多換一次座位、避開爛連線，<span class="c-green">反而更準</span></p>
+    <div class="bars" id="bars-detour"></div>
+    <span class="pageno">17</span>
+    <aside class="notes">每個 SWAP 是 3 個 CNOT。[→] A 走幾何最短，2 個 SWAP，其中一個經過 5.2% 的邊：0.995³ × 0.948³ = 83.9%。B 繞道 3 個 SWAP，全部是 0.5%：0.995⁹ = 95.6%。B 多換了一次，卻準了將近 12 個百分點。</aside>
+  </section>
+
+  <!-- 18 -->
+  <section class="slide" data-steps="1" data-anim="bars-final">
+    <p class="assert">回到 QFT-10：SABRE 只插 <span class="c-blue">35 個 SWAP</span></p>
+    <p class="sub mono">同樣假設每個 CNOT ε = 1%</p>
+    <div class="bars" id="bars-final"></div>
+    <span class="src">results/benchmark_27q.csv · qft · 10 qubits</span>
+    <span class="pageno">18</span>
+    <aside class="notes">還記得開場那個 QFT-10 嗎？BasicSwap 插了 129 個 SWAP，算對機率剩 0.8%。[→] SABRE 只插 35 個，CNOT 從 477 個降到 195 個，算對機率回到 14.1%，大約是 17 倍。</aside>
+  </section>
+
+  <!-- 19 -->
+  <section class="slide" data-steps="0">
+    <p class="assert small">手刻 <span class="c-blue">SABRE</span> 比 <span class="c-red">BasicSwap</span> 平均少插入 66.5% 的 SWAP</p>
+    <div class="chartbox">
+      <img src="images/exp_swaps_comparison.png" alt="27q 各 router 平均 SWAP 數對 logical qubit 數" />
+      <svg viewBox="0 0 2000 1236" aria-hidden="true">
+        <line x1="1985" y1="155" x2="1985" y2="797" stroke="#f0ac5f" stroke-width="6"/>
+        <line x1="1935" y1="155" x2="1985" y2="155" stroke="#f0ac5f" stroke-width="6"/>
+        <line x1="1935" y1="797" x2="1985" y2="797" stroke="#f0ac5f" stroke-width="6"/>
+        <rect x="1300" y="410" width="610" height="150" rx="10" fill="#0f141e" stroke="#f0ac5f" stroke-width="4"/>
+        <text x="1605" y="475" fill="#f0ac5f" font-size="52" font-weight="600" text-anchor="middle">n = 27</text>
+        <text x="1605" y="535" font-size="44" text-anchor="middle">640 → 187 (−71%)</text>
+      </svg>
+    </div>
+    <span class="src">IBM 27q Heavy-Hex · 5 種 benchmark × 5 種規模平均 · results/benchmark_27q.csv</span>
+    <span class="pageno">19</span>
+    <aside class="notes">紅線是 Qiskit BasicSwap，平均 250.6 個 SWAP；藍線是我們手刻的 SABRE(decay)，平均 83.8 個。QFT-27 上從 1839 降到 373，省了 79.7%。白色虛線是 Qiskit 官方 Rust 版 SabreSwap，87.4 個，我們略少一點。綠線是 Noise-Aware，等 PR 1 重跑後可能會變。</aside>
+  </section>
+
+  <!-- 20 -->
+  <section class="slide" data-steps="0">
+    <p class="assert small"><span class="c-purple">decay</span> 讓 SWAP 平行執行，平均深度從 522.5 降到 289.8</p>
+    <div class="chartbox">
+      <img src="images/exp_depth_comparison.png" alt="27q 各 router 平均電路深度對 logical qubit 數" />
+    </div>
+    <span class="src">平均深度：BasicSwap 522.5 · Qiskit-SabreSwap 314.0 · SABRE(decay) 289.8</span>
+    <span class="pageno">20</span>
+    <aside class="notes">這就是第 11 頁紫色項的效果。SWAP 少了，又更容易同時做，深度跟著降。Qiskit SabreSwap 是 314.0。</aside>
+  </section>
+
+  <!-- 21 -->
+  <section class="slide" data-steps="1">
+    <p class="assert small">（待 PR 1 重跑後填）Noise-Aware 保真度與 127q 結果</p>
+    <div style="display:flex;gap:40px;justify-content:center;margin-top:30px">
+      <div class="chartbox small" style="margin:0">
+        <img class="dimmed-img" src="images/exp_fidelity_comparison.png" alt="27q 保真度比較（待重跑）" />
+        <div class="pending-badge">待 PR 1 修正後重跑</div>
+      </div>
+    </div>
+    <p class="sub center" data-step="1" style="text-align:center">127q：純 Python SABRE 平均 <b class="c-blue">6.68 秒</b> 編譯完，深度 2793.4（Qiskit SabreSwap 2869.6）</p>
+    <span class="src">127q 數字：results/benchmark_127q.csv · 127 qubits 那一組平均</span>
+    <span class="pageno">21</span>
+    <aside class="notes">這頁等 PR 1 合併、重跑之後再填標題與保真度圖。不要沿用舊版的 4.80×、4.48×、3.35×。[→] 127 個 qubit 的電路上，我們的 SABRE 平均 6.68 秒編譯完，深度 2793.4，略低於 Qiskit SabreSwap。備忘：Qiskit 的 Rust 版只要 0.18 秒，SWAP 數 1696.2 也比我們的 1866.0 少，被問到就照實說。127q 的 Noise-Aware 目前平均 9997.8 個 SWAP，重跑後再決定寫成成果還是限制。</aside>
+  </section>
+
+  <!-- 22 -->
+  <section class="slide" data-steps="3">
+    <p class="assert small">用純演算法，大幅減少量子電路需要的 SWAP 次數</p>
+    <div class="lines">
+      <div class="ln c-blue" data-step="1"><span>只看 Front Layer，讓搜尋從指數降到線性</span></div>
+      <div class="ln c-gold" data-step="2"><span>看未來、鼓勵平行，SWAP 和深度都下降</span></div>
+      <div class="ln c-green" data-step="3"><span>−ln(1 − ε) 把「最準」變成「最短」</span></div>
+    </div>
+    <span class="pageno">22</span>
+    <aside class="notes">回到開場那句話。[→] 照三行唸，每行一句。最後回到排座位的比喻：不只要少換，還要避開壞掉的走廊。</aside>
+  </section>
+
+  <!-- 23 -->
+  <section class="slide" data-steps="1" data-anim="atoms">
+    <p class="assert small">下一代硬體直接讓 qubit 移動，SWAP 可能不再需要</p>
+    <div class="anim"><svg viewBox="0 0 1392 560" id="svg-atoms"></svg></div>
+    <span class="pageno">23</span>
+    <aside class="notes">[→] 左邊超導晶片要一格一格 SWAP，多做 9 個 CNOT；右邊中性原子用光學鑷子把原子直接搬過去，SWAP 是 0。問題從「怎麼換座位」變成「怎麼規劃搬運路線」，今天的搜尋思路仍然用得上。謝謝大家。（超時就跳過這頁）</aside>
+  </section>
+
+</div>
+</div>
+<div id="notes-panel"><h4 id="notes-title">講稿</h4><div id="notes-body"></div></div>
+<div id="hud">← → 翻頁 · N 講稿 · F 全螢幕</div>
+<script src="slides.js"></script>
 </body>
 </html>
