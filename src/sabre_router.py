@@ -459,7 +459,15 @@ class SabreRouter:
             else:
                 score = cost
 
-        score += self._swap_edge_penalty(u, v)
+        # Normalize the per-SWAP noise penalty by |F| so it lives on the same
+        # scale as the averaged front-layer cost. Without this, on wide circuits
+        # (|F| ~ 30 on 127q QAOA) a distance-reducing SWAP changes the cost by
+        # only ~1/|F| while penalty differences between edges stay O(0.1-1),
+        # so the router keeps picking the least-noisy edge regardless of
+        # progress and oscillates until the anti-oscillation fallback fires.
+        penalty = self._swap_edge_penalty(u, v)
+        if penalty:
+            score += penalty / len(front_pairs)
 
         # Revert temporary SWAP in-place
         if lq_u != -1:

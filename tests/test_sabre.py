@@ -272,6 +272,23 @@ def test_127q_heavy_hex_scalability_smoke() -> None:
     assert res.num_swaps >= 0
 
 
+@pytest.mark.parametrize("benchmark_name", ["qaoa", "random_entangling"])
+def test_127q_noise_aware_swap_count_regression(benchmark_name: str) -> None:
+    """Wide circuits (|F| ~ 30) must not make the SWAP noise penalty dominate.
+
+    Before normalizing the penalty by |F|, Noise-Aware SABRE oscillated on the
+    least-noisy edge until the anti-oscillation fallback fired, inserting
+    ~40x more SWAPs than hop-based SABRE on 127q QAOA.
+    """
+    topo = create_ibm_heavy_hex_127q(seed=42)
+    ops = generate_benchmark_circuit(benchmark_name, num_qubits=127, seed=42)
+
+    base = SabreRouter(topo, num_trials=1, seed=42).route(ops, 127)
+    noisy = NoiseAwareSabreRouter(topo, num_trials=1, seed=42).route(ops, 127)
+    assert verify_hardware_compliance(noisy.routed_ops, topo)
+    assert noisy.num_swaps <= 1.5 * base.num_swaps
+
+
 def test_parallel_benchmark_runner(tmp_path) -> None:
     csv_path = tmp_path / "bench_test.csv"
     df = run_benchmark_suite(
